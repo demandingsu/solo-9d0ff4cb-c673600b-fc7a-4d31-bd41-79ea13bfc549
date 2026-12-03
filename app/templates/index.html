@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block body %}
+
+{% if not st.ready %}
+  <div class="card">
+    <h2>尚未开赛</h2>
+    <p>请先录入选手名单和递增的横杆高度。</p>
+    <a class="btn btn-ghost" href="{{ url_for('setup') }}">去录入</a>
+  </div>
+{% else %}
+
+  <div class="card" id="call-card">
+    <h2>当前叫号 <span class="muted">（第 <span id="seq-num">{{ st.replay.seq }}</span> 笔）</span></h2>
+    {% if st.current %}
+      <div class="big" id="cur-name">{{ st.a_map[st.current.athlete_id].name }}</div>
+      <div class="sub">横杆高度 <strong id="cur-height">{{ st.h_map[st.current.height_id].value }}</strong></div>
+      <div class="row">
+        <form method="post" action="{{ url_for('score') }}" class="score-form">
+          <input type="hidden" name="seq" value="{{ st.replay.seq }}">
+          <input type="hidden" name="athlete_id" value="{{ st.current.athlete_id }}">
+          <input type="hidden" name="height_id" value="{{ st.current.height_id }}">
+          <button class="btn btn-clear" name="result" value="clear">过杆</button>
+          <button class="btn btn-fail" name="result" value="fail">失败</button>
+          <button class="btn btn-pass" name="result" value="pass">免跳</button>
+        </form>
+      </div>
+      <p class="muted" id="sync-hint" style="text-align:center"></p>
+    {% else %}
+      <div class="big">比赛结束</div>
+      <p class="sub">所有选手均已淘汰，无待跳人员。</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>赛况表（每格可直接改判）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>选手</th>
+          {% for h in st.heights %}<th>{{ h.value }}</th>{% endfor %}
+          <th>连续失败</th>
+          <th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in st.athletes %}
+        <tr {% if a.id not in st.replay.alive %}class="out"{% endif %}>
+          <td>{{ a.name }}</td>
+          {% for h in st.heights %}
+            {% set att = st.grid.get(a.id, {}).get(h.id) %}
+            <td>
+              {% if att %}
+                <span class="tag tag-{{ att.result }}">{{ labels[att.result] }}</span>
+                <form method="post" action="{{ url_for('correct') }}" class="inline">
+                  <input type="hidden" name="seq" value="{{ att.seq }}">
+                  <select name="result" class="btn-small" style="width:auto;padding:4px">
+                    {% for r in ['clear','fail','pass'] %}
+                      <option value="{{ r }}" {% if r == att.result %}selected{% endif %}>{{ labels[r] }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-small btn-ghost">改判</button>
+                </form>
+                <div class="muted">#{{ att.seq }}</div>
+              {% else %}—{% endif %}
+            </td>
+          {% endfor %}
+          <td>{{ st.replay.strike[a.id] }}</td>
+          <td>{% if a.id in st.replay.alive %}在赛{% else %}淘汰{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">规则：过杆/免跳结束本高度试跳；仅过杆清零连续失败；三连败淘汰；当前高度无人待跳才升杆。</p>
+  </div>
+
+  <div class="card">
+    <h2>试跳流水</h2>
+    <table>
+      <thead><tr><th>笔号</th><th>选手</th><th>高度</th><th>结果</th></tr></thead>
+      <tbody>
+      {% for att in st.attempts|reverse %}
+        <tr>
+          <td>{{ att.seq }}</td>
+          <td>{{ st.a_map[att.athlete_id].name }}</td>
+          <td>{{ st.h_map[att.height_id].value }}</td>
+          <td><span class="tag tag-{{ att.result }}">{{ labels[att.result] }}</span></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="muted">暂无记录</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <form method="post" action="{{ url_for('reset') }}"
+          onsubmit="return confirm('确认清空全部数据？')" style="margin-top:14px">
+      <button class="btn btn-danger">清空重开</button>
+    </form>
+  </div>
+
+{% endif %}
+{% endblock %}
+
+{% block script %}
+{% if st.ready and st.current %}
+<script>
+const pageSeq = {{ st.replay.seq }};
+async function poll() {
+  try {
+    const r = await fetch("{{ url_for('api_state') }}", {cache:'no-store'});
+    const s = await r.json();
+    const hint = document.getElementById('sync-hint');
+    if (s.finished) { hint.textContent = '其它页面已结束比赛，请刷新'; return; }
+    if (s.seq !== pageSeq) {
+      hint.textContent = '叫号已由另一页面更新（现为第 ' + s.seq + ' 笔），请刷新页面';
+      hint.style.color = '#b91c1c';
+      document.querySelectorAll('.score-form button').forEach(b => b.disabled = true);
+      return;
+    }
+    document.getElementById('cur-name').textContent = s.current.athlete;
+    document.getElementById('cur-height').textContent = s.current.height;
+    hint.textContent = '已与服务器同步 · ' + new Date().toLocaleTimeString();
+    hint.style.color = '#64748b';
+  } catch (e) { /* 网络抖动忽略，下轮再试 */ }
+}
+setInterval(poll, 2500);
+</script>
+{% endif %}
+{% endblock %}

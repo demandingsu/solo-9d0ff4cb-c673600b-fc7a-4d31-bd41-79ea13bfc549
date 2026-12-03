@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}跳高叫号台{% endblock %}</title>
+  <style>
+    :root { --blue:#1d4ed8; --red:#b91c1c; --green:#15803d; --amber:#b45309; --bg:#f4f6fb; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+           background:var(--bg); color:#111827; }
+    header { background:#0f172a; color:#fff; padding:14px 20px; display:flex;
+             justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header a { color:#bfdbfe; text-decoration:none; margin-left:14px; }
+    main { max-width:980px; margin:24px auto; padding:0 16px; }
+    .card { background:#fff; border-radius:12px; padding:20px; margin-bottom:20px;
+            box-shadow:0 1px 4px rgba(15,23,42,.08); }
+    h2 { margin:0 0 14px; font-size:18px; }
+    .flash { padding:10px 14px; border-radius:8px; margin-bottom:14px; font-size:14px; }
+    .flash.ok { background:#dcfce7; color:var(--green); }
+    .flash.error { background:#fee2e2; color:var(--red); }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th,td { border:1px solid #e5e7eb; padding:8px 10px; text-align:center; }
+    th { background:#f8fafc; }
+    .big { font-size:40px; font-weight:700; text-align:center; margin:6px 0; }
+    .sub { text-align:center; color:#475569; margin-bottom:16px; }
+    .btn { display:inline-block; border:0; border-radius:8px; padding:12px 22px;
+           font-size:16px; color:#fff; cursor:pointer; margin:4px; }
+    .btn-clear { background:var(--green); } .btn-fail { background:var(--red); }
+    .btn-pass { background:var(--amber); } .btn-small { padding:6px 10px; font-size:13px; }
+    .btn-ghost { background:#475569; } .btn-danger { background:#991b1b; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; }
+    textarea,select,input { width:100%; padding:10px; border:1px solid #cbd5e1;
+           border-radius:8px; font-size:14px; font-family:inherit; }
+    textarea { min-height:120px; }
+    label { display:block; font-weight:600; margin:10px 0 6px; }
+    .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; }
+    .tag-clear { background:#dcfce7;color:var(--green);}
+    .tag-fail { background:#fee2e2;color:var(--red);}
+    .tag-pass { background:#fef3c7;color:var(--amber);}
+    .out { color:#94a3b8; text-decoration:line-through; }
+    .muted { color:#64748b; font-size:13px; }
+    form.inline { display:inline; }
+  </style>
+</head>
+<body>
+<header>
+  <strong>🏃 校运会跳高叫号台</strong>
+  <nav>
+    <a href="{{ url_for('index') }}">叫号台</a>
+    <a href="{{ url_for('setup') }}">名单/高度录入</a>
+  </nav>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+{% block script %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}名单与高度录入{% endblock %}
+{% block body %}
+<div class="card">
+  <h2>录入选手名单与横杆高度</h2>
+  <form method="post" action="{{ url_for('setup') }}">
+    <label>选手名单（每行一个姓名，顺序即叫号轮转顺序，重复姓名自动去重）</label>
+    <textarea name="names" placeholder="张三&#10;李四&#10;王五">{{ athletes | map(attribute='name') | join('\n') }}</textarea>
+    <label>横杆高度（空格或逗号分隔，严格递增，单位厘米/米均可）</label>
+    <textarea name="heights" placeholder="120 125 130 135" style="min-height:70px">{{ heights | map(attribute='value') | join(' ') }}</textarea>
+    <p><button class="btn btn-clear" type="submit">保存并开赛</button></p>
+    <p class="muted">已有试跳记录后此处不可覆盖；如需重开，请先到叫号台执行“清空重开”。</p>
+  </form>
+</div>
+{% endblock %}
