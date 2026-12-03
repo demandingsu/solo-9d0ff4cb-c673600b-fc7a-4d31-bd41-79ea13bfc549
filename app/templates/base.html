@@ -41,6 +41,28 @@
     .out { color:#94a3b8; text-decoration:line-through; }
     .muted { color:#64748b; font-size:13px; }
     form.inline { display:inline; }
+    .table-wrap { overflow-x:auto; }
+    /* 试跳录像 */
+    .btn-play { background:var(--blue); }
+    .video-cell { min-width:250px; }
+    .video-form { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
+    .video-form input[type=file] { padding:6px; font-size:12px; }
+    .video-status { min-height:16px; margin:0; font-size:12px; line-height:1.4; }
+    .video-ok { color:var(--green); }
+    .video-err { color:var(--red); }
+    .video-meta { margin:4px 0 0; }
+    .modal { position:fixed; inset:0; z-index:50; display:flex;
+             align-items:center; justify-content:center; padding:20px; }
+    .modal[hidden] { display:none; }
+    .modal-mask { position:absolute; inset:0; background:rgba(2,6,23,.68); }
+    .modal-dialog { position:relative; background:#fff; border-radius:12px;
+             padding:16px; width:min(880px,100%); max-height:92vh; overflow:auto;
+             box-shadow:0 20px 60px rgba(0,0,0,.45); }
+    .modal-bar { display:flex; justify-content:space-between; align-items:center;
+             gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+    .modal-bar .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    #video-modal-player { width:100%; max-height:68vh; background:#000;
+             border-radius:8px; display:block; }
   </style>
 </head>
 <body>

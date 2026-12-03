@@ -8,5 +8,7 @@ services:
       - ./data:/data
     environment:
       DATABASE: /data/meet.db
+      MEDIA_DIR: /data/videos
+      MAX_VIDEO_MB: "500"
       SECRET_KEY: change-me-in-production
     restart: unless-stopped

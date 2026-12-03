@@ -73,27 +73,70 @@
     <p class="muted">规则：过杆/免跳结束本高度试跳；仅过杆清零连续失败；三连败淘汰；当前高度无人待跳才升杆。</p>
   </div>
 
-  <div class="card">
-    <h2>试跳流水</h2>
+  <div class="card" id="flow">
+    <h2>试跳流水
+      <span class="muted" style="font-size:13px;font-weight:400">
+        裁判核对判罚时点「回看」即可播放该笔录像；每笔均可挂一段浏览器可播放的 MP4，换片在新片存好后才生效
+      </span>
+    </h2>
+    <div class="table-wrap">
     <table>
-      <thead><tr><th>笔号</th><th>选手</th><th>高度</th><th>结果</th></tr></thead>
+      <thead><tr><th>笔号</th><th>选手</th><th>高度</th><th>结果</th><th class="video-cell">录像（MP4）</th></tr></thead>
       <tbody>
       {% for att in st.attempts|reverse %}
+        {% set v = st.videos.get(att.seq) %}
         <tr>
           <td>{{ att.seq }}</td>
           <td>{{ st.a_map[att.athlete_id].name }}</td>
           <td>{{ st.h_map[att.height_id].value }}</td>
           <td><span class="tag tag-{{ att.result }}">{{ labels[att.result] }}</span></td>
+          <td class="video-cell">
+            {% if v %}
+              <button type="button" class="btn btn-small btn-play js-video-open"
+                      data-url="{{ v.url }}"
+                      data-title="第 {{ att.seq }} 笔 · {{ st.a_map[att.athlete_id].name }} / 高度 {{ st.h_map[att.height_id].value }}">
+                ▶ 回看录像
+              </button>
+              <div class="muted video-meta">已存 {{ v.size_kb }} KB · {{ v.uploaded_at }}</div>
+            {% endif %}
+            <form class="video-form" method="post" enctype="multipart/form-data"
+                  action="{{ url_for('upload_video', seq=att.seq) }}">
+              <input type="hidden" name="meet_uuid" value="{{ st.meet_uuid }}">
+              <input type="hidden" name="ajax" value="1">
+              <input type="file" name="video" accept="video/mp4,.mp4" required
+                     class="video-file" aria-label="为第 {{ att.seq }} 笔试跳选择 MP4 录像">
+              <button type="submit" class="btn btn-small {{ 'btn-ghost' if v else 'btn-clear' }}">
+                {{ '换片' if v else '上传 MP4' }}
+              </button>
+              <p class="video-status" role="status" aria-live="polite"></p>
+            </form>
+          </td>
         </tr>
       {% else %}
-        <tr><td colspan="4" class="muted">暂无记录</td></tr>
+        <tr><td colspan="5" class="muted">暂无记录</td></tr>
       {% endfor %}
       </tbody>
     </table>
+    </div>
     <form method="post" action="{{ url_for('reset') }}"
-          onsubmit="return confirm('确认清空全部数据？')" style="margin-top:14px">
+          onsubmit="return confirm('确认清空全部数据？本场录像与场次令牌也会一并清空，旧页面迟到的上传将被退回。')" style="margin-top:14px">
       <button class="btn btn-danger">清空重开</button>
     </form>
+  </div>
+
+  <div id="video-modal" class="modal" hidden>
+    <div class="modal-mask" data-video-close></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+      <div class="modal-bar">
+        <strong id="video-modal-title">录像回看</strong>
+        <div class="actions">
+          <a id="video-modal-newtab" class="btn btn-small btn-ghost" target="_blank" rel="noopener">新标签页打开</a>
+          <button type="button" class="btn btn-small btn-ghost" data-video-close>关闭</button>
+        </div>
+      </div>
+      <video id="video-modal-player" controls preload="metadata" playsinline></video>
+      <p class="muted">支持拖动进度（Range 分段加载）；若无法播放，请确认上传的是 H.264/AAC 编码的 MP4。</p>
+    </div>
   </div>
 
 {% endif %}
@@ -122,6 +165,100 @@ async function poll() {
   } catch (e) { /* 网络抖动忽略，下轮再试 */ }
 }
 setInterval(poll, 2500);
+</script>
+{% endif %}
+
+{% if st.ready %}
+<script>
+(function () {
+  var modal = document.getElementById('video-modal');
+  var player = document.getElementById('video-modal-player');
+  var title = document.getElementById('video-modal-title');
+  var newtab = document.getElementById('video-modal-newtab');
+  if (!modal || !player) return;
+
+  function openModal(url, t) {
+    title.textContent = t || '录像回看';
+    player.src = url;
+    newtab.href = url;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var p = player.play();
+    if (p && p.catch) p.catch(function () { /* 浏览器自动播放策略时等裁判点播放 */ });
+  }
+  function closeModal() {
+    modal.hidden = true;
+    player.pause();
+    player.removeAttribute('src');
+    try { player.load(); } catch (e) {}
+    document.body.style.overflow = '';
+  }
+
+  document.addEventListener('click', function (e) {
+    var opener = e.target.closest ? e.target.closest('.js-video-open') : null;
+    if (opener) {
+      e.preventDefault();
+      openModal(opener.dataset.url, opener.dataset.title);
+      return;
+    }
+    if (e.target.closest && e.target.closest('[data-video-close]')) closeModal();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  // 上传走 XHR：显示进度，失败时仅在本行提示，原片与其它页面不受影响；
+  // 不支持 JS 时表单仍以普通 multipart POST 工作（服务端会 flash + 重定向）。
+  document.querySelectorAll('form.video-form').forEach(function (form) {
+    var fileInput = form.querySelector('input[type=file]');
+    var btn = form.querySelector('button[type=submit]');
+    var status = form.querySelector('.video-status');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!fileInput.files || !fileInput.files.length) {
+        status.textContent = '请先选择一个 MP4 文件';
+        status.className = 'video-status video-err';
+        return;
+      }
+      var fd = new FormData(form);
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', form.action);
+      btn.disabled = true;
+      fileInput.disabled = true;
+      status.className = 'video-status muted';
+      status.textContent = '上传中 0%（传输期间其它页面照常记分、改判）…';
+      xhr.upload.onprogress = function (ev) {
+        if (ev.lengthComputable) {
+          var pct = Math.round(ev.loaded * 100 / ev.total);
+          status.textContent = '上传中 ' + pct + '%（传输期间其它页面照常记分、改判）…';
+        }
+      };
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (err) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.ok) {
+          status.className = 'video-status video-ok';
+          status.textContent = data.message || '新片已存好并生效，正在刷新…';
+          setTimeout(function () { window.location.reload(); }, 600);
+        } else {
+          btn.disabled = false;
+          fileInput.disabled = false;
+          status.className = 'video-status video-err';
+          status.textContent = (data && data.error)
+            ? data.error
+            : ('上传失败（HTTP ' + xhr.status + '），继续使用原片');
+        }
+      };
+      xhr.onerror = function () {
+        btn.disabled = false;
+        fileInput.disabled = false;
+        status.className = 'video-status video-err';
+        status.textContent = '传输中断或网络错误，已保留原片，可重新选择上传';
+      };
+      xhr.send(fd);
+    });
+  });
+})();
 </script>
 {% endif %}
 {% endblock %}
